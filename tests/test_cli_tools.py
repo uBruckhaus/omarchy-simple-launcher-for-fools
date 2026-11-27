@@ -102,6 +102,14 @@ class CliToolsTests(unittest.TestCase):
         self.packaged("not-an-agent")
         self.assertEqual(self.ids(), {})
 
+    def test_non_agent_wrapper_is_not_taken_from_system_packages(self):
+        # Before 2.6.6 an uninstalled non-agent wrapper was skipped; it still is.
+        self.wrapper("ghui", "npm:@kitlangton/ghui")
+        self.packaged("ghui")
+        self.packaged("-agy")
+        self.assertEqual(self.ids(), {})
+        self.assertIsNone(cli_tools.system_binary("ghui", (self.system,)))
+
     def test_mise_install_wins_over_package(self):
         self.wrapper("opencode", "opencode")
         (self.mise / "installs" / "opencode").mkdir()

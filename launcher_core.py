@@ -1670,6 +1670,8 @@ def _admin_command(app):
     """The app's own argv, or None when it has nothing that can run as root."""
     if "tray_id" in app or "plugin_id" in app or app.get("self_launcher"):
         return None
+    if "cli_command" in app:
+        return None  # A CLI agent in Omarchy's terminal wrapper: the user's own tool.
     if "argv" in app:
         return list(app["argv"])  # Standalone AppImage: an executable path.
     # browser_web_app() is not used here: it also matches foot's --app-id=.

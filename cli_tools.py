@@ -99,8 +99,13 @@ def icon_for(command):
     return "utilities-terminal"
 
 
+_COMMAND_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+
+
 def system_binary(command, system_dirs=SYSTEM_BIN_DIRS):
-    """The packaged executable for command in a system bin folder, or None."""
+    """The packaged executable for a known agent in a system bin folder, or None."""
+    if command not in KNOWN_AGENTS or not _COMMAND_RE.fullmatch(command or ""):
+        return None
     for folder in system_dirs:
         path = folder / command
         try:
@@ -131,7 +136,8 @@ def cli_entries(known_commands, bin_dir=BIN_DIR, mise_dir=MISE_DIR, system_dirs=
         if folder is not None:
             target = bin_dir / command if (bin_dir / command).exists() else mise_dir / "shims" / command
         else:
-            folder = system_binary(command, system_dirs)
+            # Only the known agents, so a non-agent wrapper behaves as before 2.6.6.
+            folder = system_binary(command, system_dirs) if command in KNOWN_AGENTS else None
             if folder is None:
                 continue  # Offered by Omarchy, not installed.
             target = command  # Resolved by the session PATH (Omarchy's account wrappers).

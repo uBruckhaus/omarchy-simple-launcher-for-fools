@@ -461,7 +461,7 @@ def repair_moved_cli_targets(state, system_dirs=None):
     for key, entry in state["apps"].items():
         command = key[4:] if key.startswith("cli:") else ""
         launch = entry["launch"]
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", command) or not launch:
+        if command not in cli_tools.KNOWN_AGENTS or len(launch) < 2:
             continue
         target = Path(launch[-1])
         if target.name != command or not target.is_absolute() or target.exists():

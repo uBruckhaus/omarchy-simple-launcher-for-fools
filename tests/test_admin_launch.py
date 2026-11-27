@@ -33,6 +33,14 @@ class AdminCommandTests(unittest.TestCase):
             target.start()
             self.addCleanup(target.stop)
 
+    def test_cli_agents_are_never_offered_as_administrator(self):
+        for target in ("codex", "/home/u/.local/share/mise/shims/codex"):
+            app = {"name": "Codex", "desktop_id": "cli:codex", "cli_command": "codex",
+                   "argv": ["/usr/share/omarchy/bin/omarchy-launch-tui", "--app-id=org.omarchy.codex", target]}
+            self.assertIsNone(launcher_core.admin_command(app))
+            app["argv"] = ["xdg-terminal-exec", "--app-id=org.omarchy.codex", "-e", target]
+            self.assertIsNone(launcher_core.admin_command(app))
+
     def test_graphical_app_goes_through_pkexec_with_display_only(self):
         self.assertEqual(launcher_core.admin_command(entry("gnome-disks --block-device=/dev/sda")),
                          ["pkexec", "env", *DISPLAY, "/usr/bin/gnome-disks", "--block-device=/dev/sda"])

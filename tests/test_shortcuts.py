@@ -347,6 +347,7 @@ class ShortcutTests(unittest.TestCase):
             "cli:codex": entry([*tui, str(tmp / "mise/shims/codex")]),    # moved -> bare name
             "cli:agy": entry([*tui, str(tmp / "kept")]),                  # other file name
             "cli:opencode": entry([*tui, str(tmp / "mise/shims/opencode")]),  # not packaged
+            "cli:ghui": entry([*tui, str(tmp / "mise/shims/ghui")]),      # not a known agent
             "app.desktop": entry([str(tmp / "mise/shims/codex")]),        # not a CLI entry
         }}
         repaired = shortcuts.repair_moved_cli_targets(state, (system,))
@@ -355,6 +356,7 @@ class ShortcutTests(unittest.TestCase):
         self.assertEqual(state["apps"]["cli:agy"]["launch"][-1], str(tmp / "kept"))
         self.assertEqual(state["apps"]["cli:opencode"]["launch"][-1], str(tmp / "mise/shims/opencode"))
         self.assertEqual(state["apps"]["app.desktop"]["launch"], [str(tmp / "mise/shims/codex")])
+        self.assertEqual(state["apps"]["cli:ghui"]["launch"][-1], str(tmp / "mise/shims/ghui"))
 
     def test_dead_user_binds_are_deleted_with_a_backup(self):
         tmp = Path(self.tmp.name)
