@@ -332,6 +332,30 @@ class ShortcutTests(unittest.TestCase):
         self.assertEqual(sorted(Path(e["name"]).name for e in removed), ["gone.AppImage", "gone.desktop"])
         self.assertEqual(sorted(state["apps"]), ["kept.AppImage", "kept.desktop", "unmounted"])
 
+    def test_cli_shortcuts_follow_agents_moved_to_packages(self):
+        tmp = Path(self.tmp.name)
+        system = tmp / "usr-bin"
+        system.mkdir()
+        for name in ("codex", "agy"):
+            (system / name).write_text("#!/bin/sh\n")
+            (system / name).chmod(0o755)
+        (tmp / "kept").write_text("")
+        tui = ["/usr/share/omarchy/bin/omarchy-launch-tui", "--app-id=org.omarchy.x"]
+        entry = lambda launch: {"name": "x", "launch": launch, "disabled": [],
+                                "shortcuts": [{"mods": ["SUPER"], "key": "K"}]}
+        state = {"apps": {
+            "cli:codex": entry([*tui, str(tmp / "mise/shims/codex")]),    # moved -> bare name
+            "cli:agy": entry([*tui, str(tmp / "kept")]),                  # other file name
+            "cli:opencode": entry([*tui, str(tmp / "mise/shims/opencode")]),  # not packaged
+            "app.desktop": entry([str(tmp / "mise/shims/codex")]),        # not a CLI entry
+        }}
+        repaired = shortcuts.repair_moved_cli_targets(state, (system,))
+        self.assertEqual(len(repaired), 1)
+        self.assertEqual(state["apps"]["cli:codex"]["launch"], [*tui, "codex"])
+        self.assertEqual(state["apps"]["cli:agy"]["launch"][-1], str(tmp / "kept"))
+        self.assertEqual(state["apps"]["cli:opencode"]["launch"][-1], str(tmp / "mise/shims/opencode"))
+        self.assertEqual(state["apps"]["app.desktop"]["launch"], [str(tmp / "mise/shims/codex")])
+
     def test_dead_user_binds_are_deleted_with_a_backup(self):
         tmp = Path(self.tmp.name)
         apps = tmp / "share/applications"

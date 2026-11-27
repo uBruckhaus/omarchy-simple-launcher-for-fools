@@ -21,6 +21,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import cli_tools
+
 STATE_FILE = Path.home() / ".config/applauncher/shortcuts.json"
 # Hand-written binds of removed apps the user chose to keep: not asked again.
 KEPT_FILE = Path.home() / ".config/applauncher/kept-binds.json"
@@ -448,6 +450,27 @@ def launch_target_missing(launch):
     if not path.is_absolute() or path.exists():
         return False
     return path.suffix == ".desktop" or path.parent.is_dir()
+
+
+def repair_moved_cli_targets(state, system_dirs=None):
+    """Point CLI-tool shortcuts whose program file is gone (Omarchy 4.6 moved
+    the agents from mise to system packages) at the packaged command by name.
+    Returns the repaired entries."""
+    dirs = cli_tools.SYSTEM_BIN_DIRS if system_dirs is None else system_dirs
+    repaired = []
+    for key, entry in state["apps"].items():
+        command = key[4:] if key.startswith("cli:") else ""
+        launch = entry["launch"]
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", command) or not launch:
+            continue
+        target = Path(launch[-1])
+        if target.name != command or not target.is_absolute() or target.exists():
+            continue
+        if cli_tools.system_binary(command, dirs) is None:
+            continue
+        entry["launch"] = [*launch[:-1], command]
+        repaired.append(entry)
+    return repaired
 
 
 def prune_missing(state):

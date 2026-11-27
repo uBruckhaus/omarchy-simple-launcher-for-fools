@@ -128,7 +128,7 @@ The dock is its own small process (`dock.py`), started by the bar widget when th
 
 **Newly installed.** Apps and plugins installed in the last seven days get a small yellow **★** until you open them. App Manager remembers what it has seen in `~/.config/applauncher/seen.json`; the first start records what is already there, CLI agents are dated by their install.
 
-**CLI agents.** Coding agents installed with mise through Omarchy (Codex, Cursor Agent, Copilot, OpenCode, pi, …) appear as apps that open in a terminal — only when really installed (Omarchy writes a wrapper for every agent it offers).
+**CLI agents.** Coding agents installed with mise through Omarchy (Codex, Cursor Agent, Copilot, OpenCode, pi, …) appear as apps that open in a terminal — only when really installed (Omarchy writes a wrapper for every agent it offers). Since Omarchy 4.6 the agents come as system packages (`/usr/bin/claude`, `/usr/bin/agy`, `/usr/bin/codex`, …) and the mise copies are removed: App Manager also finds an agent in `/usr/bin` or `/usr/local/bin` and starts it by its command name (so Omarchy's account selection applies); an agent Omarchy already gives a launcher of its own is not listed twice. A saved shortcut of such an agent whose old mise path is gone is pointed at the packaged command when App Manager reloads (2.6.6). On Omarchy 4.5 nothing changes.
 
 **Change icon…** in an app's menu: original icons from three open icon collections on cdn.jsdelivr.net (Dashboard Icons, selfh.st icons, Simple Icons), searched by name, alias and word (up to 24 matches, best first, shown as they arrive), or your installed icon themes; *Reset to default* goes back. Stored in `~/.config/applauncher/icons.json` and `~/.local/share/applauncher/icons/`.
 

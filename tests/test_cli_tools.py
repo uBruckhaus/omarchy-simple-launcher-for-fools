@@ -21,6 +21,8 @@ class CliToolsTests(unittest.TestCase):
         (self.mise / "installs").mkdir(parents=True)
         (self.mise / "shims").mkdir()
         self.bin.mkdir()
+        self.system = root / "usr-bin"
+        self.system.mkdir()
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -29,7 +31,12 @@ class CliToolsTests(unittest.TestCase):
         (self.bin / name).write_text(WRAPPER.format(spec=spec, bin=name))
 
     def ids(self, known=()):
-        return {e["desktop_id"]: e for e in cli_tools.cli_entries(set(known), self.bin, self.mise)}
+        return {e["desktop_id"]: e for e in cli_tools.cli_entries(set(known), self.bin, self.mise, (self.system,))}
+
+    def packaged(self, name, executable=True):
+        path = self.system / name
+        path.write_text("#!/bin/sh\n")
+        path.chmod(0o755 if executable else 0o644)
 
     def test_only_installed_tools_are_listed(self):
         self.wrapper("crush", "crush")
@@ -62,6 +69,48 @@ class CliToolsTests(unittest.TestCase):
         (self.mise / "installs" / "x").mkdir()
         (self.mise / "installs" / "big").mkdir()
         self.assertEqual(self.ids(), {})
+
+    def test_system_packaged_agents_are_listed_by_bare_command(self):
+        # Omarchy 4.6: agents come as packages, the mise copies are gone, but
+        # Omarchy's first-run wrapper may still sit in ~/.local/bin.
+        self.wrapper("claude", "claude")
+        self.packaged("claude")
+        self.packaged("agy")
+        self.packaged("codex", executable=False)
+        entries = self.ids()
+        self.assertEqual(set(entries), {"cli:claude", "cli:agy"})
+        self.assertEqual(entries["cli:agy"]["name"], "Antigravity CLI")
+        self.assertEqual(entries["cli:claude"]["argv"][-1], "claude")
+        self.assertTrue(entries["cli:agy"]["installed_at"])
+
+    def test_omarchy_4_5_mise_agents_unchanged(self):
+        # Omarchy 4.5: agents only through mise (wrapper or bare shim), no packages.
+        self.wrapper("claude", "claude")
+        (self.mise / "installs" / "claude").mkdir()
+        self.wrapper("agy", "antigravity-cli")
+        (self.mise / "installs" / "antigravity-cli").mkdir()
+        (self.mise / "installs" / "codex").mkdir()
+        (self.mise / "shims" / "codex").write_text("")
+        entries = self.ids()
+        self.assertEqual(set(entries), {"cli:claude", "cli:agy", "cli:codex"})
+        self.assertEqual(entries["cli:claude"]["argv"][-1], str(self.bin / "claude"))
+        self.assertEqual(entries["cli:agy"]["argv"][-1], str(self.bin / "agy"))
+        self.assertEqual(entries["cli:codex"]["argv"][-1], str(self.mise / "shims" / "codex"))
+
+    def test_wrapper_without_install_or_package_is_not_listed(self):
+        self.wrapper("claude", "claude")
+        self.packaged("not-an-agent")
+        self.assertEqual(self.ids(), {})
+
+    def test_mise_install_wins_over_package(self):
+        self.wrapper("opencode", "opencode")
+        (self.mise / "installs" / "opencode").mkdir()
+        self.packaged("opencode")
+        self.assertEqual(self.ids()["cli:opencode"]["argv"][-1], str(self.bin / "opencode"))
+
+    def test_packaged_agent_known_from_desktop_entry_is_skipped(self):
+        self.packaged("codex")
+        self.assertEqual(self.ids(known={"codex"}), {})
 
 
 if __name__ == "__main__":

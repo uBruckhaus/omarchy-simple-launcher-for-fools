@@ -2852,8 +2852,9 @@ class Launcher(Adw.Application if ADWAITA else Gtk.Application):
             return
         state = copy.deepcopy(self.shortcut_state)
         removed = shortcuts.prune_missing(state)
+        repaired = shortcuts.repair_moved_cli_targets(state)
         names = []
-        if removed:
+        if removed or repaired:
             try:
                 shortcuts.save_and_apply(state)
             except (RuntimeError, OSError) as error:

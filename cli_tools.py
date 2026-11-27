@@ -6,7 +6,15 @@ Omarchy writes small wrappers into ~/.local/bin for every agent it offers
 not: a wrapper installs its tool on first run. So an entry is listed only
 when mise has really installed the tool (~/.local/share/mise/installs/<dir>),
 and dated by when that folder was created, so only a fresh install counts as
-new. Agents mise installed without a wrapper (codex) are found by name."""
+new. Agents mise installed without a wrapper (codex) are found by name.
+
+Since Omarchy 4.6 the agents also come as system packages (/usr/bin/claude,
+/usr/bin/agy, /usr/bin/codex, …) and the mise copies are removed. Those are
+found by name in the system bin folders, dated by the binary, and started by
+their bare command name so the session PATH picks Omarchy's account wrapper.
+Omarchy's ~/.local/bin wrappers are never taken for an installed tool: they
+install the tool on first run."""
+import os
 import re
 import shutil
 import subprocess
@@ -16,6 +24,7 @@ from i18n import _
 
 BIN_DIR = Path.home() / ".local/bin"
 MISE_DIR = Path.home() / ".local/share/mise"
+SYSTEM_BIN_DIRS = (Path("/usr/local/bin"), Path("/usr/bin"))
 MAX_WRAPPER_BYTES = 4096
 MAX_WRAPPERS = 400
 _EXEC_RE = re.compile(r'^exec mise x "([^"\n]{1,512})" -- "([A-Za-z0-9._-]{1,64})" "\$@"$', re.MULTILINE)
@@ -26,11 +35,11 @@ NAMES = {
     "cursor-agent": "Cursor Agent", "opencode": "OpenCode", "crush": "Crush", "grok": "Grok",
     "omp": "Oh My Pi", "muse": "Muse", "gemini": "Gemini CLI", "pi": "pi", "amp": "Amp",
     "goose": "Goose", "aider": "Aider", "qwen": "Qwen Code", "openclaw": "OpenClaw",
-    "ghui": "ghui", "hunk": "hunk",
+    "ghui": "ghui", "hunk": "hunk", "agy": "Antigravity CLI",
 }
 # Agents mise may install without an Omarchy wrapper; found by their shim.
 KNOWN_AGENTS = ("codex", "claude", "copilot", "cursor-agent", "opencode", "gemini", "crush",
-                "amp", "goose", "aider", "qwen", "openclaw", "pi")
+                "amp", "goose", "aider", "qwen", "openclaw", "pi", "agy", "grok")
 # Wrapped by Omarchy too, but plain commands, not something to open in a window.
 NOT_APPS = {"gh", "node", "npm", "npx", "bun", "deno", "python", "python3", "uv", "go", "cargo", "mise"}
 
@@ -90,7 +99,19 @@ def icon_for(command):
     return "utilities-terminal"
 
 
-def cli_entries(known_commands, bin_dir=BIN_DIR, mise_dir=MISE_DIR):
+def system_binary(command, system_dirs=SYSTEM_BIN_DIRS):
+    """The packaged executable for command in a system bin folder, or None."""
+    for folder in system_dirs:
+        path = folder / command
+        try:
+            if path.is_file() and os.access(path, os.X_OK):
+                return path
+        except OSError:
+            continue
+    return None
+
+
+def cli_entries(known_commands, bin_dir=BIN_DIR, mise_dir=MISE_DIR, system_dirs=SYSTEM_BIN_DIRS):
     """Entries for installed CLI tools that no .desktop file opens already.
     known_commands: command names other entries launch (claude for foot -e …/claude)."""
     installs = mise_dir / "installs"
@@ -100,13 +121,20 @@ def cli_entries(known_commands, bin_dir=BIN_DIR, mise_dir=MISE_DIR):
             tools[name] = name
     launcher = shutil.which("omarchy-launch-tui")
     entries = []
-    for command, spec in sorted(tools.items()):
+    for command in sorted(set(tools) | set(KNOWN_AGENTS)):
         if command in known_commands or command in NOT_APPS:
             continue
-        folder = next((installs / c for c in install_dir_candidates(spec) if c and (installs / c).is_dir()), None)
-        if folder is None:
-            continue  # Offered by Omarchy, not installed.
-        target = bin_dir / command if (bin_dir / command).exists() else mise_dir / "shims" / command
+        spec = tools.get(command)
+        folder = None
+        if spec is not None:
+            folder = next((installs / c for c in install_dir_candidates(spec) if c and (installs / c).is_dir()), None)
+        if folder is not None:
+            target = bin_dir / command if (bin_dir / command).exists() else mise_dir / "shims" / command
+        else:
+            folder = system_binary(command, system_dirs)
+            if folder is None:
+                continue  # Offered by Omarchy, not installed.
+            target = command  # Resolved by the session PATH (Omarchy's account wrappers).
         app_id = f"org.omarchy.{command}"
         argv = ([launcher, f"--app-id={app_id}", str(target)] if launcher
                 else ["xdg-terminal-exec", f"--app-id={app_id}", "-e", str(target)])
