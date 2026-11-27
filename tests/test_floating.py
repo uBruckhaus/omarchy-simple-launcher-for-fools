@@ -21,10 +21,10 @@ class LuaStringTests(unittest.TestCase):
         self.assertEqual(decoded.decode(), text)
 
     def test_exec_floating_quotes_the_words(self):
-        with mock.patch("subprocess.run") as run:
-            run.return_value = mock.Mock(returncode=0, stdout="ok\n")
+        with mock.patch.object(desktop_omarchy, "hyprctl", return_value="ok\n") as run:
             self.assertTrue(desktop_omarchy.exec_floating(["uwsm-app", "--", "/a b/c'd.desktop"]))
-        code = run.call_args.args[0][2]
+        self.assertEqual(run.call_args.args[0], "eval")
+        code = run.call_args.args[1]
         self.assertTrue(code.startswith("hl.exec_cmd(") and code.endswith(", {float = true})"))
         literal = code[len("hl.exec_cmd("):-len(", {float = true})")]
         command = bytes(int(n) for n in literal[2:-1].split("\\")).decode()
@@ -37,10 +37,9 @@ class LuaStringTests(unittest.TestCase):
 
 class WorkspaceTests(unittest.TestCase):
     def test_exec_on_workspace_takes_only_a_workspace_number(self):
-        with mock.patch("subprocess.run") as run:
-            run.return_value = mock.Mock(returncode=0, stdout="ok\n")
+        with mock.patch.object(desktop_omarchy, "hyprctl", return_value="ok\n") as run:
             self.assertTrue(desktop_omarchy.exec_on_workspace(["uwsm-app", "--", "foot.desktop"], 3))
-            self.assertTrue(run.call_args.args[0][2].endswith(", {workspace = 3})"))
+            self.assertTrue(run.call_args.args[1].endswith(", {workspace = 3})"))
             for bad in (0, 101, -1, True, "3", "3}) os.execute('x') --", 2.5, None):
                 self.assertFalse(desktop_omarchy.exec_on_workspace(["true"], bad))
             self.assertEqual(run.call_count, 1)
@@ -50,9 +49,7 @@ class WorkspaceTests(unittest.TestCase):
                    "clients": '[{"workspace": {"id": 1}, "class": "firefox"}, {"workspace": {"id": 1}, '
                               '"class": "firefox"}, {"workspace": {"id": 3}, "class": "foot"}]'}
 
-        def fake(argv, **_kwargs):
-            return mock.Mock(returncode=0, stdout=answers[argv[1]])
-        with mock.patch("subprocess.run", side_effect=fake):
+        with mock.patch.object(desktop_omarchy, "hyprctl", side_effect=lambda what, *_a, **_k: answers[what]):
             used, free = desktop_omarchy.workspaces()
         self.assertEqual(used, [(1, ["firefox"]), (3, ["foot"])])
         self.assertEqual(free, 2)

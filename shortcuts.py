@@ -200,13 +200,12 @@ def combo_id(combo):
 
 def read_live_binds():
     """Global (non-submap) keyboard binds currently active in Hyprland."""
+    from launcher_core import read_bounded_output    # here: launcher_core imports this module
     try:
-        result = subprocess.run(["hyprctl", "binds"], capture_output=True, text=True, timeout=2)
-    except (OSError, subprocess.TimeoutExpired):
+        text = read_bounded_output(["hyprctl", "binds"], max_bytes=4 * 1024 * 1024, timeout=2)
+    except OSError:
         return []
-    if result.returncode != 0:
-        return []
-    return parse_live_binds(result.stdout)
+    return parse_live_binds(text) if text is not None else []
 
 
 def parse_live_binds(text):
@@ -1050,12 +1049,15 @@ def ensure_required():
 
 
 def _config_errors():
+    from launcher_core import read_bounded_output    # here: launcher_core imports this module
     try:
-        subprocess.run(["hyprctl", "reload"], capture_output=True, timeout=5)
-        result = subprocess.run(["hyprctl", "configerrors"], capture_output=True, text=True, timeout=5)
+        subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        text = read_bounded_output(["hyprctl", "configerrors"], max_bytes=1024 * 1024, timeout=5)
     except (OSError, subprocess.TimeoutExpired) as error:
         return str(error)
-    out = result.stdout.strip()
+    if text is None:
+        return "hyprctl configerrors gave no answer"
+    out = text.strip()
     if not out or out.lower() in {"no errors", "none"}:
         return ""
     return out

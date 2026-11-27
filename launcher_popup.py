@@ -261,11 +261,13 @@ def plain_text(text, limit=300):
 
 
 def hyprctl(*args):
+    """hyprctl's answer (bounded, as every hyprctl read here), "" when it fails."""
+    from launcher_core import read_bounded_output
     try:
-        result = subprocess.run(["hyprctl", *args], capture_output=True, text=True, timeout=2)
-    except (OSError, subprocess.TimeoutExpired):
+        text = read_bounded_output(["hyprctl", *args], max_bytes=64 * 1024, timeout=2)
+    except OSError:
         return ""
-    return result.stdout.strip()
+    return text.strip() if text is not None else ""
 
 
 _capturing = False
@@ -2861,6 +2863,7 @@ class Launcher(Adw.Application if ADWAITA else Gtk.Application):
                 print("Could not drop shortcuts of removed apps:", error, file=sys.stderr)
             else:
                 self.shortcut_state = shortcuts.load_state()
+                self.list_bindings = None      # also after a repair alone (the launch line changed)
                 names += [f"{entry['name']} ({', '.join(shortcuts.combo_label(c) for c in entry['shortcuts']) or 'turned-off keys'})"
                           for entry in removed]
         if names:

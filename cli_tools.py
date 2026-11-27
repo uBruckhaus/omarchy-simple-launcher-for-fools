@@ -17,6 +17,7 @@ install the tool on first run."""
 import os
 import re
 import shutil
+import stat
 import subprocess
 from pathlib import Path
 
@@ -61,15 +62,32 @@ def wrapper_tools(bin_dir=BIN_DIR):
     except OSError:
         return tools
     for path in paths:
-        try:
-            if path.stat().st_size > MAX_WRAPPER_BYTES:
-                continue
-            match = _EXEC_RE.search(path.read_text(encoding="utf-8", errors="ignore"))
-        except OSError:
+        head = _read_small_file(path, MAX_WRAPPER_BYTES)
+        if head is None:
             continue
+        match = _EXEC_RE.search(head.decode("utf-8", errors="ignore"))
         if match and match.group(2) == path.name:
             tools[path.name] = match.group(1)
     return tools
+
+
+def _read_small_file(path, limit):
+    """A regular file's bytes when it holds at most `limit` of them, else None: opened once, without
+    following a link or waiting on a FIFO, checked on the open handle."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError:
+        return None
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+            return None
+        data = os.read(fd, limit + 1)
+        return data if len(data) <= limit else None
+    except OSError:
+        return None
+    finally:
+        os.close(fd)
 
 
 def birth_time(path):

@@ -67,14 +67,24 @@ def rounding_source() -> str:
     return corners.rounding_source()
 
 
-def clients():
+HYPRCTL_MAX_BYTES = 4 * 1024 * 1024   # window titles come from web pages: never read unbounded
+
+
+def hyprctl(*args, timeout=2):
+    """hyprctl's answer as text (at most HYPRCTL_MAX_BYTES, within `timeout`), or None."""
+    from launcher_core import read_bounded_output    # here: launcher_core imports this module's callers
     try:
-        result = subprocess.run(["hyprctl", "clients", "-j"], capture_output=True, text=True, timeout=2)
-        if result.returncode == 0:
-            return json.loads(result.stdout)
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        pass
-    return None
+        return read_bounded_output(["hyprctl", *args], max_bytes=HYPRCTL_MAX_BYTES, timeout=timeout)
+    except OSError:
+        return None
+
+
+def clients():
+    text = hyprctl("clients", "-j")
+    try:
+        return json.loads(text) if text is not None else None
+    except (ValueError, RecursionError):
+        return None
 
 
 def knows_windows() -> bool:
@@ -142,10 +152,10 @@ def exec_on_workspace(argv, workspace) -> bool:
 def workspaces():
     """([(id, [window classes])] of the normal workspaces in use, the first free id),
     or None when Hyprland does not answer."""
+    text = hyprctl("workspaces", "-j")
     try:
-        result = subprocess.run(["hyprctl", "workspaces", "-j"], capture_output=True, text=True, timeout=2)
-        data = json.loads(result.stdout) if result.returncode == 0 else None
-    except (OSError, ValueError, subprocess.TimeoutExpired):
+        data = json.loads(text) if text is not None else None
+    except (ValueError, RecursionError):
         data = None
     if not isinstance(data, list):
         return None
@@ -165,10 +175,10 @@ def _exec_with_rule(argv, rule: str) -> bool:
     import shlex
     code = f"hl.exec_cmd({lua_string(shlex.join(argv))}, {{{rule}}})"
     try:
-        result = subprocess.run(["hyprctl", "eval", code], capture_output=True, text=True, timeout=2)
+        text = hyprctl("eval", code)
     except (OSError, subprocess.TimeoutExpired):
         return False
-    return result.returncode == 0 and result.stdout.strip() == "ok"
+    return text is not None and text.strip() == "ok"
 
 
 def has_plugins() -> bool:
