@@ -775,6 +775,22 @@ class Dock(Gtk.Application):
         active = next((i for i, w in enumerate(windows) if w.get("focusHistoryID") == 0), None)
         target = windows[(active + 1) % len(windows)] if active is not None else windows[0]
         hyprctl_dispatch("hl.dsp.focus(" + window_arg(target) + ")")
+        # RAISE-FIX: raise the window the way Omarchy's stock dock does (Dock.qml
+        # bringForward): a bare alter_zorder dispatch with an address *string*
+        # is accepted but silently does nothing. Resolve the window with
+        # hl.get_window() inside a function() Lua dispatch; floating only.
+        raise_addr = str(target.get("address", "")).strip()
+        if raise_addr and not raise_addr.startswith("0x"):
+            raise_addr = "0x" + raise_addr
+        if raise_addr:
+            hyprctl_dispatch(
+                "function()\n"
+                "  local w = hl.get_window(\"address:" + raise_addr + "\")\n"
+                "  if w and w.floating then\n"
+                "    hl.dispatch(hl.dsp.window.alter_zorder({ mode = \"top\", window = w }))\n"
+                "  end\n"
+                "end"
+            )
 
     # --- menu --------------------------------------------------------------------------
 
